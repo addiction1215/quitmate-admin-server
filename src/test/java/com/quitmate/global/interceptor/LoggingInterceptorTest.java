@@ -16,8 +16,10 @@ import org.springframework.web.util.ContentCachingRequestWrapper;
 import org.springframework.web.util.ContentCachingResponseWrapper;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 class LoggingInterceptorTest {
 
@@ -249,6 +251,18 @@ class LoggingInterceptorTest {
                 .isEqualTo("\"" + PHOTO_URL + "?" + R + "\"");
         assertThat(LoggingInterceptor.maskPresignedQuery(PHOTO_URL + "?x-amz-signature=abc")).isEqualTo(PHOTO_URL + "?" + R);
         assertThat(LoggingInterceptor.maskPresignedQuery(null)).isNull();
+    }
+
+    @DisplayName("물음표만 아주 긴 값도 길이에 비례한 시간에 끝난다(KAN-238, 요청 본문도 지나감)")
+    @Test
+    void longQuestionMarkRunIsLinear() {
+        String questionMarks = "?".repeat(200_000);
+        String body = "{\"memo\":\"" + questionMarks + "\"}";
+
+        assertTimeoutPreemptively(Duration.ofSeconds(2), () -> {
+            assertThat(LoggingInterceptor.maskPresignedQuery(questionMarks)).isSameAs(questionMarks);
+            assertThat(interceptor.sanitizeBody("/api/v1/user/profile", body)).isEqualTo(body);
+        });
     }
 
     @DisplayName("미션 이력 응답 로그에 S3 서명·액세스 키 ID가 남지 않는다(KAN-238)")

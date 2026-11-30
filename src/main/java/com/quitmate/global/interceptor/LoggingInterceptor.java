@@ -22,8 +22,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * 모든 API의 JSON 요청·응답 본문을 INFO로 남긴다.
@@ -77,13 +75,13 @@ public class LoggingInterceptor implements HandlerInterceptor {
     );
 
     /**
-     * S3 서명 주소의 쿼리('?' 뒤). 사진을 1시간 열 수 있는 서명과 액세스 키 ID(X-Amz-Credential)가 들어 있다(KAN-238).
-     * 응답 키 이름(badge·imageUrl 등)이 아니라 값으로 찾아, 새 응답 필드가 생겨도 빠지지 않게 한다.
-     * 주소 앞부분(버킷·객체 키)은 디버깅용으로 남긴다. 따옴표·공백·꺾쇠에서 끊어서 HTML 본문 안의 주소도 하나씩 가린다.
+     * S3 서명 주소의 쿼리('?' 뒤)에 이 낱말이 있으면 쿼리를 가린다. 사진을 1시간 열 수 있는 서명과
+     * 액세스 키 ID가 들어 있다(KAN-238). 응답 키 이름(badge·imageUrl 등)이 아니라 값으로 찾아, 새 응답 필드가 생겨도 빠지지 않게 한다.
      */
-    private static final Pattern PRESIGNED_QUERY = Pattern.compile(
-            "\\?[^\\s\"'<>]*?X-Amz-(?:Signature|Credential)[^\\s\"'<>]*",
-            Pattern.CASE_INSENSITIVE);
+    private static final List<String> PRESIGNED_QUERY_MARKERS = List.of(
+            "x-amz-signature",
+            "x-amz-credential"
+    );
 
     private final ObjectMapper objectMapper;
 
@@ -227,12 +225,45 @@ public class LoggingInterceptor implements HandlerInterceptor {
         return masked.equals(text) ? textNode : TextNode.valueOf(masked);
     }
 
-    /** {@code https://버킷/키.jpg?X-Amz-...} → {@code https://버킷/키.jpg?[REDACTED]}. 서명 쿼리가 없으면 그대로 둔다. */
+    /**
+     * {@code https://버킷/키.jpg?X-Amz-...} → {@code https://버킷/키.jpg?[REDACTED]}. 서명 쿼리가 없으면 그대로 둔다.
+     * 주소 앞부분(버킷·객체 키)은 디버깅용으로 남긴다. 쿼리는 공백·따옴표·꺾쇠에서 끝나서 HTML 본문 안의 주소도 하나씩 가린다.
+     * 요청 본문도 지나가므로 정규식 대신 글자를 한 번만 훑는다(아주 긴 '?' 줄에도 길이에 비례한 시간).
+     */
     static String maskPresignedQuery(String text) {
-        if (text == null || text.indexOf('?') < 0) {
+        if (text == null) {
+            return null;
+        }
+        StringBuilder masked = null;
+        int copiedUntil = 0;
+        int queryStart = text.indexOf('?');
+        while (queryStart >= 0) {
+            int queryEnd = queryStart + 1;
+            while (queryEnd < text.length() && !isQueryDelimiter(text.charAt(queryEnd))) {
+                queryEnd++;
+            }
+            if (hasPresignedMarker(text.substring(queryStart + 1, queryEnd))) {
+                if (masked == null) {
+                    masked = new StringBuilder(text.length());
+                }
+                masked.append(text, copiedUntil, queryStart).append('?').append(REDACTED);
+                copiedUntil = queryEnd;
+            }
+            queryStart = text.indexOf('?', queryEnd);
+        }
+        if (masked == null) {
             return text;
         }
-        return PRESIGNED_QUERY.matcher(text).replaceAll(Matcher.quoteReplacement("?" + REDACTED));
+        return masked.append(text, copiedUntil, text.length()).toString();
+    }
+
+    private static boolean isQueryDelimiter(char c) {
+        return Character.isWhitespace(c) || c == '"' || c == '\'' || c == '<' || c == '>';
+    }
+
+    private static boolean hasPresignedMarker(String query) {
+        String lower = query.toLowerCase(Locale.ROOT);
+        return PRESIGNED_QUERY_MARKERS.stream().anyMatch(lower::contains);
     }
 
     static boolean isSensitiveField(String fieldName) {
