@@ -23,6 +23,15 @@ class LoggingInterceptorTest {
 
     private static final String R = LoggingInterceptor.REDACTED;
 
+    /** 가짜 S3 서명 쿼리(KAN-238). 키 ID·서명 값은 시험용이다. */
+    private static final String SIGNED_QUERY = "X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261130T090000Z"
+            + "&X-Amz-SignedHeaders=host&X-Amz-Expires=3600"
+            + "&X-Amz-Credential=TESTKEYID%2F20261130%2Fap-northeast-2%2Fs3%2Faws4_request"
+            + "&X-Amz-Signature=0123456789abcdef";
+    private static final String BADGE_URL = "https://quitmate-challenge-badge-prd.s3.ap-northeast-2.amazonaws.com/badge-1.png";
+    private static final String PHOTO_URL = "https://quitmate-challenge-prd.s3.ap-northeast-2.amazonaws.com/2285a7fc-1.jpg";
+    private static final String PROFILE_URL = "https://quitmate-user-prd.s3.ap-northeast-2.amazonaws.com/9f3c-profile.jpg";
+
     private final LoggingInterceptor interceptor = new LoggingInterceptor(new ObjectMapper());
 
     private Logger logger;
@@ -200,6 +209,61 @@ class LoggingInterceptorTest {
 
         String logMessage = appender.list.get(0).getFormattedMessage();
         assertThat(logMessage).doesNotContain("Request Body:", "Response Body:", "서울");
+    }
+
+    @DisplayName("S3 서명 주소는 키 이름과 상관없이 서명 쿼리만 가리고 버킷·객체 키는 남긴다(KAN-238)")
+    @Test
+    void presignedUrlQueryIsMasked() {
+        String body = "{\"statusCode\":200,\"data\":{\"challengeId\":3,\"badge\":\"" + BADGE_URL + "?" + SIGNED_QUERY + "\","
+                + "\"missions\":[{\"missionId\":1,\"imageUrl\":\"" + PHOTO_URL + "?" + SIGNED_QUERY + "\"}],"
+                + "\"photos\":[\"" + PROFILE_URL + "?" + SIGNED_QUERY + "\",\"" + PHOTO_URL + "\"]}}";
+
+        String sanitized = interceptor.sanitizeBody("/api/v1/admin/challenge/3", body);
+
+        assertThat(sanitized).contains("\"challengeId\":3", "\"missionId\":1",
+                "\"badge\":\"" + BADGE_URL + "?" + R + "\"",
+                "\"imageUrl\":\"" + PHOTO_URL + "?" + R + "\"",
+                "[\"" + PROFILE_URL + "?" + R + "\",\"" + PHOTO_URL + "\"]");
+        assertThat(sanitized).doesNotContain("X-Amz-Signature", "X-Amz-Credential", "TESTKEYID", "0123456789abcdef");
+    }
+
+    @DisplayName("HTML 본문 안의 서명 주소도 하나씩 가린다(KAN-238)")
+    @Test
+    void presignedUrlsInsideHtmlAreMasked() {
+        String body = "{\"data\":{\"contentHtml\":\"<p>공지</p><img src=\\\"" + BADGE_URL + "?" + SIGNED_QUERY + "\\\">"
+                + "<img src='" + PHOTO_URL + "?" + SIGNED_QUERY + "'><p>끝</p>\"}}";
+
+        String sanitized = interceptor.sanitizeBody("/api/v1/admin/notice/1", body);
+
+        assertThat(sanitized).contains("<p>공지</p>", "<p>끝</p>", BADGE_URL + "?" + R + "\\\"", PHOTO_URL + "?" + R + "'");
+        assertThat(sanitized).doesNotContain("X-Amz-Signature", "X-Amz-Credential", "TESTKEYID");
+    }
+
+    @DisplayName("서명이 없는 주소·쿼리·물음표는 그대로 두고, 대소문자가 달라도 서명 쿼리는 가린다(KAN-238)")
+    @Test
+    void urlWithoutSignatureIsKept() {
+        String body = "{\"data\":{\"link\":\"https://quitmate.co.kr/notice?id=3\",\"key\":\"2285a7fc-1.jpg\",\"title\":\"정말?\"}}";
+
+        assertThat(interceptor.sanitizeBody("/api/v1/users", body)).isEqualTo(body);
+        assertThat(interceptor.sanitizeBody("/api/v1/users", "\"" + PHOTO_URL + "?" + SIGNED_QUERY + "\""))
+                .isEqualTo("\"" + PHOTO_URL + "?" + R + "\"");
+        assertThat(LoggingInterceptor.maskPresignedQuery(PHOTO_URL + "?x-amz-signature=abc")).isEqualTo(PHOTO_URL + "?" + R);
+        assertThat(LoggingInterceptor.maskPresignedQuery(null)).isNull();
+    }
+
+    @DisplayName("미션 이력 응답 로그에 S3 서명·액세스 키 ID가 남지 않는다(KAN-238)")
+    @Test
+    void missionHistoryLogHasNoPresignedSignature() throws Exception {
+        ContentCachingRequestWrapper request = new ContentCachingRequestWrapper(
+                new MockHttpServletRequest("GET", "/api/v1/admin/mission-history/7"));
+        ContentCachingResponseWrapper response = jsonResponse("{\"data\":{\"missionHistoryId\":7,"
+                + "\"photos\":[\"" + PHOTO_URL + "?" + SIGNED_QUERY + "\"]}}");
+
+        interceptor.afterCompletion(request, response, dummyHandler(), null);
+
+        String logMessage = appender.list.get(0).getFormattedMessage();
+        assertThat(logMessage).contains("\"missionHistoryId\":7", PHOTO_URL + "?" + R);
+        assertThat(logMessage).doesNotContain("X-Amz-Signature", "X-Amz-Credential", "TESTKEYID");
     }
 
     private ContentCachingResponseWrapper jsonResponse(String body) throws Exception {
