@@ -1,5 +1,7 @@
 package com.quitmate.appMetrics.push.repository;
 
+import static com.quitmate.user.internalAccount.repository.InternalAccountExclusion.notInternalSql;
+
 /**
  * 「앱 지표」 푸시 섹션(KAN-221) 숫자 정의와 SQL을 한 곳에 모은 것. <b>정의를 바꿀 때는 이 파일만 고친다.</b>
  * PR 본문의 검증 SELECT도 아래 정의와 같은 조건이다.
@@ -12,6 +14,8 @@ package com.quitmate.appMetrics.push.repository;
  * </ul>
  * 두 표의 행 수는 단위가 달라 더하지 않는다.
  *
+ * <p>내부 계정(팀·심사·테스트, KAN-6)의 행은 모든 숫자에서 뺀다. 빼는 조건 자체는 {@code InternalAccountExclusion} 한 곳에 있다.
+ *
  * <p>날짜는 created_date(앱 서버가 한국 시각 LocalDateTime으로 넣음)의 날짜다. 기간은 {@code [:from, :to)}.
  * 운영(MySQL)과 테스트(H2, PostgreSQL 모드) 둘 다에서 도는 문법만 쓴다({@code day} 같은 예약어는 별칭으로 피함).
  */
@@ -19,6 +23,15 @@ final class PushMetricsSql {
 
     /** 오류 코드 목록 최대 길이 */
     static final int ERROR_CODE_LIMIT = 20;
+
+    // ---------------------------------------------------------------------------------------------
+    // 정의 (내부 계정 빼기, KAN-6)
+    // ---------------------------------------------------------------------------------------------
+
+    /** 내부 계정의 행은 세지 않는다(표마다 회원 ID 칸). */
+    static final String OUTBOX_NOT_INTERNAL = notInternalSql("push_outbox.user_id");
+    static final String DELIVERY_NOT_INTERNAL = notInternalSql("push_delivery.user_id");
+    static final String PUSH_NOT_INTERNAL = notInternalSql("push.user_id");
 
     // ---------------------------------------------------------------------------------------------
     // 정의 (push_outbox, 사람 단위)
@@ -60,8 +73,9 @@ final class PushMetricsSql {
     // 정의 (push, 지금 값)
     // ---------------------------------------------------------------------------------------------
 
-    /** 토큰 보유 회원: 토큰이 있는(빈 문자열 아님) 서로 다른 user_id. 탈퇴하면 앱 서버가 push 행을 지운다. */
-    static final String TOKEN_USERS_WHERE = "user_id is not null and push_token is not null and push_token <> ''";
+    /** 토큰 보유 회원: 토큰이 있는(빈 문자열 아님) 서로 다른 user_id(내부 계정 뺌). 탈퇴하면 앱 서버가 push 행을 지운다. */
+    static final String TOKEN_USERS_WHERE = "user_id is not null and push_token is not null and push_token <> ''"
+            + " and " + PUSH_NOT_INTERNAL;
 
     // ---------------------------------------------------------------------------------------------
     // SQL
@@ -74,8 +88,9 @@ final class PushMetricsSql {
                    %s as daily_smoking_opened
             from push_outbox
             where created_date >= :from and created_date < :to
+              and %s
             group by cast(created_date as date)
-            """.formatted(REQUESTED, DAILY_SMOKING_SENT, DAILY_SMOKING_OPENED);
+            """.formatted(REQUESTED, DAILY_SMOKING_SENT, DAILY_SMOKING_OPENED, OUTBOX_NOT_INTERNAL);
 
     static final String DELIVERY_DAILY = """
             select cast(created_date as date) as metric_date,
@@ -87,8 +102,10 @@ final class PushMetricsSql {
                    %s as receipt_pending
             from push_delivery
             where created_date >= :from and created_date < :to
+              and %s
             group by cast(created_date as date)
-            """.formatted(DELIVERY_ROWS, TICKET_OK, TICKET_ERROR, RECEIPT_OK, RECEIPT_ERROR, RECEIPT_PENDING);
+            """.formatted(DELIVERY_ROWS, TICKET_OK, TICKET_ERROR, RECEIPT_OK, RECEIPT_ERROR, RECEIPT_PENDING,
+            DELIVERY_NOT_INTERNAL);
 
     static final String ERROR_CODES = """
             select error_code, count(*) as error_count
@@ -96,15 +113,17 @@ final class PushMetricsSql {
                 select %1$s as error_code from push_delivery
                 where created_date >= :from and created_date < :to
                   and %1$s is not null and %1$s <> ''
+                  and %4$s
                 union all
                 select %2$s as error_code from push_delivery
                 where created_date >= :from and created_date < :to
                   and %2$s is not null and %2$s <> ''
+                  and %4$s
             ) errors_in_period
             group by error_code
             order by error_count desc, error_code asc
             limit %3$d
-            """.formatted(TICKET_ERROR_CODE, RECEIPT_ERROR_CODE, ERROR_CODE_LIMIT);
+            """.formatted(TICKET_ERROR_CODE, RECEIPT_ERROR_CODE, ERROR_CODE_LIMIT, DELIVERY_NOT_INTERNAL);
 
     static final String TOKEN_USERS = """
             select count(distinct user_id)
