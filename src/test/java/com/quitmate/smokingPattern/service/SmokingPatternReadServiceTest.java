@@ -17,6 +17,7 @@ import com.quitmate.smokingPattern.service.response.SmokingPatternDistributionRe
 import com.quitmate.smokingPattern.service.response.SmokingPatternSnapshotDetailResponse;
 import com.quitmate.smokingPattern.service.response.SmokingPatternSnapshotSummaryResponse;
 import com.quitmate.smokingPattern.service.response.SmokingPatternWeekResponse;
+import com.quitmate.user.internalAccount.InternalAccountFixture;
 import com.quitmate.user.users.entity.User;
 import com.quitmate.user.users.entity.enums.Role;
 import com.quitmate.user.users.entity.enums.SettingStatus;
@@ -40,8 +41,10 @@ import static com.quitmate.smokingPattern.SmokingPatternFixture.insertSnapshotJs
 import static com.quitmate.smokingPattern.SmokingPatternFixture.insufficientResult;
 import static com.quitmate.smokingPattern.SmokingPatternFixture.okResult;
 import static com.quitmate.smokingPattern.SmokingPatternFixture.relapse;
+import static com.quitmate.user.internalAccount.InternalAccountFixture.markInternal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.BDDMockito.given;
 
 class SmokingPatternReadServiceTest extends IntegrationTestSupport {
@@ -70,6 +73,7 @@ class SmokingPatternReadServiceTest extends IntegrationTestSupport {
     @AfterEach
     void deleteSnapshots() {
         deleteAll(jdbcTemplate);
+        InternalAccountFixture.deleteAll(jdbcTemplate);
     }
 
     @DisplayName("관리자가 아니면 어떤 조회도 403이다")
@@ -272,6 +276,50 @@ class SmokingPatternReadServiceTest extends IntegrationTestSupport {
         assertThat(response.free().dataSufficiency()).containsEntry(DataSufficiencyLevel.INSUFFICIENT, (long) freeCount);
         assertThat(response.free().cravingResponse().noDataUsers()).isEqualTo(freeCount);
         assertThat(response.all().peakHour().notCalculated()).isEqualTo(freeCount);
+    }
+
+    @DisplayName("내부 계정(internal_account)의 스냅숏은 주 목록 건수와 전체 분포에서 빠지고, 주별·회원별 진단 목록에는 그대로 나온다")
+    @Test
+    void excludesInternalAccountsFromSummaries() {
+        // given: 이번 주 유료·무료 회원과 팀 계정, 지난주는 팀 계정만
+        User team = userRepository.save(user("team@test.com", "팀계정", Role.USER));
+        insertSnapshot(jdbcTemplate, paidMember.getId(), okResult(WEEK, 8, TrendDirection.DECREASED,
+                RoutineType.ROUTINE, BaselineComparisonType.LESS, 3, 1, List.of()));
+        insertSnapshot(jdbcTemplate, freeMember.getId(), insufficientResult(WEEK));
+        insertSnapshot(jdbcTemplate, team.getId(), okResult(WEEK, 22, TrendDirection.INCREASED,
+                RoutineType.ROUTINE, BaselineComparisonType.MORE, 5, 2, List.of()));
+        insertSnapshot(jdbcTemplate, team.getId(), insufficientResult(PREVIOUS_WEEK));
+        insertPass(jdbcTemplate, paidMember.getId(), WEEK.atStartOfDay(), WEEK.plusDays(90).atStartOfDay(), null);
+
+        // 목록에 넣기 전에는 팀 계정도 센다
+        assertThat(smokingPatternReadService.getWeeks(null))
+                .extracting(SmokingPatternWeekResponse::periodStart, SmokingPatternWeekResponse::snapshotCount)
+                .containsExactly(tuple(WEEK, 3L), tuple(PREVIOUS_WEEK, 1L));
+
+        // when
+        markInternal(jdbcTemplate, team.getId());
+
+        // then: 주 목록 건수는 팀 계정을 빼고, 팀 계정만 있던 주도 0명으로 남는다
+        assertThat(smokingPatternReadService.getWeeks(null))
+                .extracting(SmokingPatternWeekResponse::periodStart, SmokingPatternWeekResponse::snapshotCount)
+                .containsExactly(tuple(WEEK, 2L), tuple(PREVIOUS_WEEK, 0L));
+
+        // 전체 분포에서 빠진다(무료 쪽에 들어가지 않음)
+        SmokingPatternDistributionResponse distribution = smokingPatternReadService.getDistribution(WEEK.toString());
+        assertThat(distribution.all().snapshotCount()).isEqualTo(2);
+        assertThat(distribution.paid().snapshotCount()).isEqualTo(1);
+        assertThat(distribution.free().snapshotCount()).isEqualTo(1);
+        assertThat(distribution.all().peakHour().notCalculated()).isEqualTo(1);
+        assertThat(distribution.free().cravingResponse().sessionCount()).as("팀 계정의 갈망 세션 5건이 빠진다").isZero();
+        assertThat(smokingPatternReadService.getDistribution(PREVIOUS_WEEK.toString()).all().snapshotCount()).isZero();
+
+        // 운영 목록은 그대로
+        PageCustom<SmokingPatternSnapshotSummaryResponse> page =
+                smokingPatternReadService.getWeekSnapshots(listRequest(WEEK.toString(), null, null));
+        assertThat(page.getContent()).extracting(SmokingPatternSnapshotSummaryResponse::userId)
+                .containsExactly(paidMember.getId(), freeMember.getId(), team.getId());
+        assertThat(page.getPageInfo().getTotalElement()).isEqualTo(3);
+        assertThat(smokingPatternReadService.getUserSnapshots(team.getId(), page()).getContent()).hasSize(2);
     }
 
     private void loginAs(User user) {

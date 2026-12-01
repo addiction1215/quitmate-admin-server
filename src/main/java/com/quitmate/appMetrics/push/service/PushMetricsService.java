@@ -39,6 +39,7 @@ import java.util.stream.Collectors;
  *       ticket·receipt·오류 코드는 push_delivery 기준(기기 단위, 친구 푸시 포함)이다.</li>
  *   <li>열림 추적(openTracking): 기간 하루 흡연 시간대 푸시(schedule_id 있음) 중 열린 것이 없으면 opened·openRate는 null.
  *       열림률 분모는 그중 보낸 것(status = SENT) 또는 열린 것이다. 실패·취소·만료·대기 건은 사용자에게 가지 않았으므로 뺀다.</li>
+ *   <li>내부 계정(팀·심사·테스트, KAN-6)의 행은 모든 숫자에서 뺀다. 전달·열림 추적 여부도 뺀 뒤의 숫자로 정한다.</li>
  *   <li>결과는 기간별로 1시간 캐시한다.</li>
  * </ul>
  * 숫자 정의(SQL 조건)는 {@code PushMetricsSql} 한 곳에 있다.

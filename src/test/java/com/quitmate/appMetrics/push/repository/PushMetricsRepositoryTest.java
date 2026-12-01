@@ -3,6 +3,7 @@ package com.quitmate.appMetrics.push.repository;
 import com.quitmate.appMetrics.push.repository.response.DeliveryDailyCount;
 import com.quitmate.appMetrics.push.repository.response.ErrorCodeCount;
 import com.quitmate.appMetrics.push.repository.response.OutboxDailyCount;
+import com.quitmate.user.internalAccount.InternalAccountFixture;
 import com.quitmate.user.users.entity.User;
 import com.quitmate.user.users.entity.enums.Role;
 import com.quitmate.user.users.entity.enums.SettingStatus;
@@ -28,6 +29,7 @@ import static com.quitmate.appMetrics.push.PushMetricsFixture.delivery;
 import static com.quitmate.appMetrics.push.PushMetricsFixture.deleteAll;
 import static com.quitmate.appMetrics.push.PushMetricsFixture.otherOutbox;
 import static com.quitmate.appMetrics.push.PushMetricsFixture.pushToken;
+import static com.quitmate.user.internalAccount.InternalAccountFixture.markInternal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -61,6 +63,7 @@ class PushMetricsRepositoryTest {
     @AfterEach
     void tearDown() {
         deleteAll(jdbcTemplate);
+        InternalAccountFixture.deleteAll(jdbcTemplate);
         userRepository.deleteAllInBatch();
     }
 
@@ -154,6 +157,42 @@ class PushMetricsRepositoryTest {
         pushToken(jdbcTemplate, null, "device-6", "ExponentPushToken[d]");
 
         assertThat(repository.countTokenUsers()).isEqualTo(2);
+    }
+
+    @DisplayName("내부 계정(internal_account)의 행은 발송 요청·열림·전달·오류 코드·토큰 보유 회원에서 모두 빠지고, 목록에 없는 회원은 그대로 센다")
+    @Test
+    void excludesInternalAccounts() {
+        // given: 회원과 팀 계정이 같은 날 같은 푸시를 받는다
+        long team = userRepository.save(user("team@test.com")).getId();
+        for (long id : new long[]{userId, team}) {
+            long outboxId = dailySmokingOutbox(jdbcTemplate, id, FROM.plusHours(8), "SENT", FROM.plusHours(9));
+            otherOutbox(jdbcTemplate, id, FROM.plusHours(10), "SENT", null);
+            delivery(jdbcTemplate, id, outboxId, FROM.plusHours(8), "OK", null, "ERROR", "DeviceNotRegistered");
+            delivery(jdbcTemplate, id, null, FROM.plusHours(9), "ERROR", "MessageRateExceeded", "SKIPPED", null);
+            pushToken(jdbcTemplate, id, "device-" + id, "ExponentPushToken[" + id + "]");
+        }
+        // 팀 계정만 있는 날·오류 코드
+        dailySmokingOutbox(jdbcTemplate, team, DAY7.atTime(12, 0), "SENT", null);
+        delivery(jdbcTemplate, team, null, DAY7.atTime(12, 0), "ERROR", "InvalidCredentials", "SKIPPED", null);
+
+        // 목록에 넣기 전에는 둘 다 센다
+        assertThat(repository.findOutboxDailyCounts(FROM, TO)).containsExactlyInAnyOrder(
+                new OutboxDailyCount(DAY1, 4, 2, 2),
+                new OutboxDailyCount(DAY7, 1, 1, 0));
+        assertThat(repository.countTokenUsers()).isEqualTo(2);
+
+        // when: 팀 계정을 내부 계정 목록에 넣는다
+        markInternal(jdbcTemplate, team);
+
+        // then: 회원 몫만 남고, 팀 계정만 있던 날·오류 코드는 아예 나오지 않는다
+        assertThat(repository.findOutboxDailyCounts(FROM, TO))
+                .containsExactly(new OutboxDailyCount(DAY1, 2, 1, 1));
+        assertThat(repository.findDeliveryDailyCounts(FROM, TO))
+                .containsExactly(new DeliveryDailyCount(DAY1, 2, 1, 1, 0, 1, 0));
+        assertThat(repository.findErrorCodeCounts(FROM, TO)).containsExactly(
+                new ErrorCodeCount("DeviceNotRegistered", 1),
+                new ErrorCodeCount("MessageRateExceeded", 1));
+        assertThat(repository.countTokenUsers()).isEqualTo(1);
     }
 
     @DisplayName("행이 없으면 빈 목록·0")

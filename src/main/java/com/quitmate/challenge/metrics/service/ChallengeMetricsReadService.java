@@ -34,6 +34,7 @@ import java.util.Map;
  * 어드민 챌린지 지표(KAN-194). 앱 서버가 쓰는 참여·미션 기록을 읽기만 한다. 관리자 계정만 쓸 수 있다.
  *
  * <p>대상은 기간 안에 시작한 참여이고 상태는 지금 상태다. 비율 정의는 {@link ChallengeMetrics}·{@link MissionMetrics}에 있다.
+ * 내부 계정(팀·심사·테스트, KAN-6)의 참여와 그 미션 기록은 쿼리에서 뺀다.
  */
 @Service
 @RequiredArgsConstructor

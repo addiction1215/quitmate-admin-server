@@ -12,6 +12,7 @@ import com.quitmate.challenge.mission.entity.MissionCategoryStatus;
 import com.quitmate.challenge.missionhistory.entity.MissionStatus;
 import com.quitmate.global.exception.ForbiddenException;
 import com.quitmate.global.exception.QuitmateException;
+import com.quitmate.user.internalAccount.InternalAccountFixture;
 import com.quitmate.user.users.entity.User;
 import com.quitmate.user.users.entity.enums.Role;
 import com.quitmate.user.users.entity.enums.SettingStatus;
@@ -34,6 +35,7 @@ import static com.quitmate.challenge.ChallengeFixture.insertChallenge;
 import static com.quitmate.challenge.ChallengeFixture.insertMission;
 import static com.quitmate.challenge.ChallengeFixture.insertMissionHistory;
 import static com.quitmate.challenge.ChallengeFixture.insertParticipation;
+import static com.quitmate.user.internalAccount.InternalAccountFixture.markInternal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
@@ -70,12 +72,13 @@ class ChallengeMetricsReadServiceTest extends IntegrationTestSupport {
     private long holdMissionId;
     private long locationMissionId;
     private long laterMissionId;
+    private List<Long> members;
 
     @BeforeEach
     void setUp() {
         admin = userRepository.save(member("admin@test.com", Role.ADMIN));
         given(securityService.getCurrentLoginUserInfo()).willReturn(createLoginUserInfo(admin.getId()));
-        List<Long> members = new ArrayList<>();
+        members = new ArrayList<>();
         for (int i = 1; i <= 6; i++) {
             members.add(userRepository.save(member("member" + i + "@test.com", Role.USER)).getId());
         }
@@ -112,6 +115,7 @@ class ChallengeMetricsReadServiceTest extends IntegrationTestSupport {
     @AfterEach
     void cleanUp() {
         deleteAll(jdbcTemplate);
+        InternalAccountFixture.deleteAll(jdbcTemplate);
     }
 
     @DisplayName("기간 상세: 참여 시작일이 11/1~11/7인 참여만 세고, 미션별 분모는 그 참여의 미션 기록이다")
@@ -213,6 +217,37 @@ class ChallengeMetricsReadServiceTest extends IntegrationTestSupport {
         assertThat(metrics.rejoin()).as("포기 뒤 다시 참여한 같은 사람 1명").isEqualTo(new MetricRatio(1, 1, 100));
         assertThat(metrics.averageHoursToCancel()).isEqualTo(0.1);
         assertThat(metrics.endTimeFallbackCount()).isEqualTo(501);
+    }
+
+    @DisplayName("내부 계정(internal_account)의 참여·미션 기록은 지표에서 빠지고, 목록에 없는 회원과 회원이 비어 있는 참여는 그대로 센다")
+    @Test
+    void excludesInternalAccounts() {
+        // given: 회원1(p1 완료)을 팀 계정으로 넣고, 회원이 비어 있는 참여 1건(미션 기록 없음)을 더한다
+        markInternal(jdbcTemplate, members.get(0));
+        jdbcTemplate.update("insert into challenge_history (challenge_id, user_id, status, created_date, updated_date) "
+                + "values (?, null, 'PROGRESSING', ?, ?)", challengeId, at(6, 9, 0), at(6, 9, 0));
+
+        // when
+        ChallengeMetricsDetailResponse response = challengeMetricsReadService.getChallengeMetrics(challengeId, FIRST_WEEK);
+
+        // then: p1이 빠지고 p2·p3·p4·p6과 회원 없는 참여가 남는다
+        ChallengeMetrics metrics = response.challenge();
+        assertThat(metrics.participantCount()).as("회원2·3·5").isEqualTo(3);
+        assertThat(metrics.participationCount()).as("p2·p3·p4·p6 + 회원 없는 참여").isEqualTo(5);
+        assertThat(metrics.progressingCount()).isEqualTo(3);
+        assertThat(metrics.completedCount()).isZero();
+        assertThat(metrics.cancelledCount()).isEqualTo(2);
+        assertThat(metrics.completion()).isEqualTo(new MetricRatio(0, 5, 0));
+        assertThat(metrics.cancellation()).isEqualTo(new MetricRatio(2, 5, 40));
+        assertThat(metrics.rejoin()).as("목록에 없는 회원2의 재참여는 그대로").isEqualTo(new MetricRatio(1, 2, 50));
+        assertThat(metrics.averageHoursToComplete()).isNull();
+        assertThat(metrics.endTimeFallbackCount()).as("p3").isEqualTo(1);
+        assertThat(response.missions()).extracting(MissionMetrics::completion)
+                .as("p1의 미션 기록(참기 완료·위치 완료)이 분모·분자에서 빠진다")
+                .containsExactly(new MetricRatio(1, 4, 25), new MetricRatio(0, 4, 0), new MetricRatio(0, 0, null));
+        assertThat(challengeMetricsReadService.getChallengeMetricsList(FIRST_WEEK).challenges())
+                .filteredOn(challenge -> challenge.challengeId() == challengeId)
+                .containsExactly(metrics);
     }
 
     @DisplayName("기간 형식·순서가 틀리거나 없는·삭제된 챌린지면 사람이 읽는 문장으로 400")
