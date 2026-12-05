@@ -181,6 +181,8 @@ class Ga4MetricsServiceTest {
         assertThat(requests.get(7).dimensions()).isEmpty();
         assertThat(requests.get(7).inListFilter())
                 .isEqualTo(new Ga4ReportRequest.InListFilter("platform", List.of("Android", "iOS")));
+        // 여덟 보고서 모두 팀 테스트 빌드(build_channel=internal) 사용자를 뺀다(KAN-6)
+        assertThat(requests).allSatisfy(request -> assertThat(request.excludeInternalBuilds()).isTrue());
     }
 
     @DisplayName("플랫폼 값은 대소문자를 가리지 않고 맞추고, 행이 없는 플랫폼·앱 전체는 0")
@@ -252,6 +254,8 @@ class Ga4MetricsServiceTest {
         assertThat(requests.get(1).name()).isEqualTo("recentAppVersions");
         assertThat(requests.get(1).dimensions()).containsExactly("appVersion");
         assertThat(requests.get(1).metrics()).containsExactly("activeUsers");
+        // 이름 없는 값 찾기는 테스트 빌드에서만 본 화면·버전도 보여야 해서 팀 테스트 빌드를 빼지 않는다(KAN-6)
+        assertThat(requests).allSatisfy(request -> assertThat(request.excludeInternalBuilds()).isFalse());
     }
 
     @DisplayName("GA4 속성 시간대가 한국과 다르면 그 시간대의 어제가 끝 날짜다. fetchedAt은 한국 시각")

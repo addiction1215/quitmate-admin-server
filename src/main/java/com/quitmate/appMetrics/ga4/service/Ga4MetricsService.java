@@ -56,6 +56,8 @@ import java.util.function.Supplier;
  *       {@code activeUsers}도 날마다 더해져서, 기간 전체 활성 사용자·신규 사용자는 기간 범위로 따로 묻는다.</li>
  *   <li>DAU·WAU·MAU는 플랫폼별로도 묻고, 앱 전체는 platform이 Android·iOS인 사람으로 걸러 따로 묻는다
  *       (두 기기를 다 쓰는 사람을 1명으로 세려고. Android + iOS를 더하면 2명이 된다).</li>
+ *   <li>여덟 보고서 모두 팀 테스트 빌드(사용자 속성 build_channel=internal) 사용자를 뺀다(KAN-6).
+ *       이름 없는 값 찾기({@link #getRecentValues})는 빼지 않는다. 출시 전 테스트 빌드에서만 본 화면에도 이름을 붙일 수 있게.</li>
  *   <li>연결 설정(속성 ID·키 파일 경로)이 없으면 GA4를 부르지 않고 enabled=false.</li>
  *   <li>성공한 결과만 기간별로 1시간 캐시한다. 실패({@link Ga4UnavailableException}, 503)는 담지 않는다.</li>
  *   <li>화면·플랫폼·버전 이름은 캐시한 숫자에 요청마다 붙인다. 관리자가 이름을 바꾸면 캐시와 상관없이 바로 보인다.</li>
@@ -173,21 +175,22 @@ public class Ga4MetricsService {
         String start = period.days() + "daysAgo";
 
         Ga4Report summary = client.runReport(propertyId,
-                request("summary", END_DATE, List.of(), ROLLING_ACTIVE_USERS, null, null));
+                metricsRequest("summary", END_DATE, List.of(), ROLLING_ACTIVE_USERS, null, null));
         Ga4Report totals = client.runReport(propertyId,
-                request("periodTotals", start, List.of(), PERIOD_TOTALS, null, null));
+                metricsRequest("periodTotals", start, List.of(), PERIOD_TOTALS, null, null));
         Ga4Report daily = client.runReport(propertyId,
-                request("dailyActiveUsers", start, List.of(DATE), List.of(ACTIVE_USERS), null, null));
+                metricsRequest("dailyActiveUsers", start, List.of(DATE), List.of(ACTIVE_USERS), null, null));
         Ga4Report screens = client.runReport(propertyId,
-                request("topScreens", start, List.of(SCREEN_NAME), List.of(SCREEN_PAGE_VIEWS), SCREEN_PAGE_VIEWS, TOP_SCREENS));
+                metricsRequest("topScreens", start, List.of(SCREEN_NAME), List.of(SCREEN_PAGE_VIEWS), SCREEN_PAGE_VIEWS, TOP_SCREENS));
         Ga4Report platforms = client.runReport(propertyId,
-                request("platforms", start, List.of(PLATFORM), List.of(ACTIVE_USERS), ACTIVE_USERS, null));
+                metricsRequest("platforms", start, List.of(PLATFORM), List.of(ACTIVE_USERS), ACTIVE_USERS, null));
         Ga4Report appVersions = client.runReport(propertyId,
-                request("appVersions", start, List.of(APP_VERSION), List.of(ACTIVE_USERS), ACTIVE_USERS, TOP_APP_VERSIONS));
+                metricsRequest("appVersions", start, List.of(APP_VERSION), List.of(ACTIVE_USERS), ACTIVE_USERS, TOP_APP_VERSIONS));
         Ga4Report byPlatform = client.runReport(propertyId,
-                request("activeUsersByPlatform", END_DATE, List.of(PLATFORM), ROLLING_ACTIVE_USERS, null, null));
+                metricsRequest("activeUsersByPlatform", END_DATE, List.of(PLATFORM), ROLLING_ACTIVE_USERS, null, null));
         Ga4Report app = client.runReport(propertyId, new Ga4ReportRequest("appActiveUsers", END_DATE, END_DATE,
-                List.of(), ROLLING_ACTIVE_USERS, null, null, new InListFilter(PLATFORM, List.of(ANDROID, IOS))));
+                List.of(), ROLLING_ACTIVE_USERS, null, null, new InListFilter(PLATFORM, List.of(ANDROID, IOS)))
+                .withoutInternalBuilds());
 
         ZoneId zone = zoneOf(summary.timeZone());
         LocalDate endDate = fetchedAt.atZoneSameInstant(zone).toLocalDate().minusDays(1);
@@ -213,6 +216,12 @@ public class Ga4MetricsService {
     private static Ga4ReportRequest request(String name, String start, List<String> dimensions, List<String> metrics,
                                             String orderByMetric, Integer limit) {
         return new Ga4ReportRequest(name, start, END_DATE, dimensions, metrics, orderByMetric, limit);
+    }
+
+    /** 앱 지표 보고서: 팀 테스트 빌드 사용자를 뺀다(KAN-6) */
+    private static Ga4ReportRequest metricsRequest(String name, String start, List<String> dimensions, List<String> metrics,
+                                                   String orderByMetric, Integer limit) {
+        return request(name, start, dimensions, metrics, orderByMetric, limit).withoutInternalBuilds();
     }
 
     /**
