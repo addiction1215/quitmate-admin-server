@@ -2,7 +2,9 @@ package com.quitmate.global.interceptor;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.databind.node.TextNode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.constraints.NotNull;
@@ -24,6 +26,8 @@ import java.util.Set;
 /**
  * 모든 API의 JSON 요청·응답 본문을 INFO로 남긴다.
  * 비밀번호·토큰·주소·좌표는 값을 {@link #REDACTED}로 바꿔 남긴다(KAN-205). 앱 서버 LoggingInterceptor와 같은 규칙이다.
+ * GA4 속성 ID가 들어 있는 콘솔 주소(consoleUrl)도 가린다(KAN-218).
+ * S3 서명 주소는 키 이름과 상관없이 값에서 찾아 서명 쿼리('?' 뒤)를 가린다(KAN-238).
  */
 @Slf4j
 @Component
@@ -63,6 +67,20 @@ public class LoggingInterceptor implements HandlerInterceptor {
     private static final Set<String> LOCATION_FIELDS = Set.of(
             "locationaccuracy",
             "accuracymeters"
+    );
+
+    /** 외부 서비스 식별자가 통째로 들어 있는 키. 앱 지표 GA4 응답의 consoleUrl에는 GA4 속성 ID 전체가 들어 있다(KAN-218). */
+    private static final Set<String> IDENTIFIER_FIELDS = Set.of(
+            "consoleurl"
+    );
+
+    /**
+     * S3 서명 주소의 쿼리('?' 뒤)에 이 낱말이 있으면 쿼리를 가린다. 사진을 1시간 열 수 있는 서명과
+     * 액세스 키 ID가 들어 있다(KAN-238). 응답 키 이름(badge·imageUrl 등)이 아니라 값으로 찾아, 새 응답 필드가 생겨도 빠지지 않게 한다.
+     */
+    private static final List<String> PRESIGNED_QUERY_MARKERS = List.of(
+            "x-amz-signature",
+            "x-amz-credential"
     );
 
     private final ObjectMapper objectMapper;
@@ -151,6 +169,9 @@ public class LoggingInterceptor implements HandlerInterceptor {
     private String maskSensitiveFields(String json) {
         try {
             JsonNode node = objectMapper.readTree(json);
+            if (node.isTextual()) {
+                node = maskPresignedQuery(node);
+            }
             maskNode(node);
             return cleanString(objectMapper.writeValueAsString(node));
         } catch (Exception e) {
@@ -158,7 +179,10 @@ public class LoggingInterceptor implements HandlerInterceptor {
         }
     }
 
-    /** 객체·배열을 끝까지 내려가며 민감 키의 값을 가린다. 값이 null이면 보냈는지 여부만 보이도록 그대로 둔다. */
+    /**
+     * 객체·배열을 끝까지 내려가며 민감 키의 값을 가린다. 값이 null이면 보냈는지 여부만 보이도록 그대로 둔다.
+     * 민감 키가 아닌 문자열 값은 S3 서명 쿼리만 가린다.
+     */
     private void maskNode(JsonNode node) {
         if (node == null || !node.isContainerNode()) {
             return;
@@ -175,16 +199,76 @@ public class LoggingInterceptor implements HandlerInterceptor {
                     }
                     continue;
                 }
+                if (value.isTextual()) {
+                    objectNode.set(fieldName, maskPresignedQuery(value));
+                    continue;
+                }
                 maskNode(value);
             }
             return;
         }
-        node.forEach(this::maskNode);
+        ArrayNode arrayNode = (ArrayNode) node;
+        for (int i = 0; i < arrayNode.size(); i++) {
+            JsonNode element = arrayNode.get(i);
+            if (element.isTextual()) {
+                arrayNode.set(i, maskPresignedQuery(element));
+            } else {
+                maskNode(element);
+            }
+        }
+    }
+
+    /** 문자열 노드에 S3 서명 쿼리가 있으면 가린 새 노드를, 없으면 그 노드를 그대로 돌려준다. */
+    private static JsonNode maskPresignedQuery(JsonNode textNode) {
+        String text = textNode.textValue();
+        String masked = maskPresignedQuery(text);
+        return masked.equals(text) ? textNode : TextNode.valueOf(masked);
+    }
+
+    /**
+     * {@code https://버킷/키.jpg?X-Amz-...} → {@code https://버킷/키.jpg?[REDACTED]}. 서명 쿼리가 없으면 그대로 둔다.
+     * 주소 앞부분(버킷·객체 키)은 디버깅용으로 남긴다. 쿼리는 공백·따옴표·꺾쇠에서 끝나서 HTML 본문 안의 주소도 하나씩 가린다.
+     * 요청 본문도 지나가므로 정규식 대신 글자를 한 번만 훑는다(아주 긴 '?' 줄에도 길이에 비례한 시간).
+     */
+    static String maskPresignedQuery(String text) {
+        if (text == null) {
+            return null;
+        }
+        StringBuilder masked = null;
+        int copiedUntil = 0;
+        int queryStart = text.indexOf('?');
+        while (queryStart >= 0) {
+            int queryEnd = queryStart + 1;
+            while (queryEnd < text.length() && !isQueryDelimiter(text.charAt(queryEnd))) {
+                queryEnd++;
+            }
+            if (hasPresignedMarker(text.substring(queryStart + 1, queryEnd))) {
+                if (masked == null) {
+                    masked = new StringBuilder(text.length());
+                }
+                masked.append(text, copiedUntil, queryStart).append('?').append(REDACTED);
+                copiedUntil = queryEnd;
+            }
+            queryStart = text.indexOf('?', queryEnd);
+        }
+        if (masked == null) {
+            return text;
+        }
+        return masked.append(text, copiedUntil, text.length()).toString();
+    }
+
+    private static boolean isQueryDelimiter(char c) {
+        return Character.isWhitespace(c) || c == '"' || c == '\'' || c == '<' || c == '>';
+    }
+
+    private static boolean hasPresignedMarker(String query) {
+        String lower = query.toLowerCase(Locale.ROOT);
+        return PRESIGNED_QUERY_MARKERS.stream().anyMatch(lower::contains);
     }
 
     static boolean isSensitiveField(String fieldName) {
         String key = fieldName.toLowerCase(Locale.ROOT).replace("_", "").replace("-", "");
-        if (SECRET_FIELDS.contains(key) || LOCATION_FIELDS.contains(key)) {
+        if (SECRET_FIELDS.contains(key) || LOCATION_FIELDS.contains(key) || IDENTIFIER_FIELDS.contains(key)) {
             return true;
         }
         return LOCATION_KEYWORDS.stream().anyMatch(key::contains);

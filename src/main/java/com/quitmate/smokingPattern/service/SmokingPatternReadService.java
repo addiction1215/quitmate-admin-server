@@ -39,6 +39,8 @@ import java.util.Set;
  *
  * <p>유료·무료는 그 분석 주(월 00:00 ~ 다음 월 00:00)와 겹치는, 회수되지 않은 QuitMate 90 이용권이 있었는지로 나눈다.
  * 개인정보는 회원 ID와 닉네임만 준다.
+ *
+ * <p>내부 계정(팀·심사·테스트, KAN-6)은 주 목록의 스냅숏 수와 전체 분포에서 뺀다. 주별·회원별 진단 목록과 상세는 운영 목록이라 그대로 보여 준다.
  */
 @Service
 @RequiredArgsConstructor
@@ -63,7 +65,7 @@ public class SmokingPatternReadService {
     public List<SmokingPatternWeekResponse> getWeeks(Integer size) {
         adminAccessService.getCurrentAdminId();
         int weeks = size == null ? DEFAULT_WEEKS : Math.max(1, Math.min(MAX_WEEKS, size));
-        return snapshotJpaRepository.findWeeks(PageRequest.of(0, weeks)).stream()
+        return snapshotQueryRepository.findWeeks(weeks).stream()
                 .map(SmokingPatternWeekResponse::of)
                 .toList();
     }
@@ -128,7 +130,7 @@ public class SmokingPatternReadService {
         long afterId = 0L;
         List<SmokingPatternSnapshotRow> rows;
         do {
-            rows = snapshotJpaRepository.findRowsAfter(start, afterId, PageRequest.of(0, CHUNK_SIZE));
+            rows = snapshotQueryRepository.findRowsAfter(start, afterId, CHUNK_SIZE);
             for (SmokingPatternSnapshotRow row : rows) {
                 all.add(row);
                 (paidUserIds.contains(row.userId()) ? paid : free).add(row);

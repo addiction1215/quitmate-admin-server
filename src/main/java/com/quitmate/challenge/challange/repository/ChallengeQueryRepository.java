@@ -20,6 +20,7 @@ import java.util.List;
 import static com.quitmate.challenge.challange.entity.QChallenge.challenge;
 import static com.quitmate.challenge.challengehistory.entity.QChallengeHistory.challengeHistory;
 import static com.quitmate.challenge.mission.entity.QMission.mission;
+import static com.quitmate.user.internalAccount.repository.InternalAccountExclusion.notInternal;
 import static java.util.Optional.ofNullable;
 
 @Repository
@@ -30,6 +31,7 @@ public class ChallengeQueryRepository {
     /**
      * Admin용 챌린지 목록 조회 (검색, 정렬, 페이징 지원)
      * mission과 challengeHistory를 함께 조인하면 행이 미션 수 × 참여 수로 늘어나므로 두 값은 countDistinct로 센다.
+     * 누적 참여 수는 내부 계정(팀·심사·테스트, KAN-6)의 참여를 뺀 숫자다. 참여가 없는 챌린지도 목록에 남도록 조인 조건(ON)에서 뺀다.
      */
     public Page<ChallengeDto> findChallengeList(ChallengeSearchServiceRequest request, Pageable pageable) {
         List<ChallengeDto> content = jpaQueryFactory
@@ -43,7 +45,8 @@ public class ChallengeQueryRepository {
                 ))
                 .from(challenge)
                 .leftJoin(mission).on(mission.challenge.id.eq(challenge.id), mission.useYn.eq("Y"))
-                .leftJoin(challengeHistory).on(challengeHistory.challenge.id.eq(challenge.id))
+                .leftJoin(challengeHistory).on(challengeHistory.challenge.id.eq(challenge.id),
+                        notInternal(challengeHistory.user.id))
                 .where(
                         challenge.useYn.eq("Y"),
                         searchCondition(request.getCategory(), request.getKeyword())

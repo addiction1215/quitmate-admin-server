@@ -12,6 +12,7 @@ import com.quitmate.challenge.mission.entity.Mission;
 import com.quitmate.challenge.mission.entity.MissionCategoryStatus;
 import com.quitmate.challenge.mission.repository.MissionJpaRepository;
 import com.quitmate.global.page.response.PageCustom;
+import com.quitmate.user.internalAccount.InternalAccountFixture;
 import com.quitmate.user.users.entity.User;
 import com.quitmate.user.users.entity.enums.SettingStatus;
 import com.quitmate.user.users.entity.enums.SnsType;
@@ -23,6 +24,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import static com.quitmate.user.internalAccount.InternalAccountFixture.markInternal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
@@ -48,6 +53,7 @@ class ChallengeReadServiceTest extends IntegrationTestSupport {
         jdbcTemplate.update("delete from challenge_history");
         missionJpaRepository.deleteAllInBatch();
         challengeJpaRepository.deleteAllInBatch();
+        InternalAccountFixture.deleteAll(jdbcTemplate);
     }
 
     @DisplayName("미션 여러 개·참여 여러 건인 챌린지도 미션 수와 참여 수를 서로 곱하지 않고 센다")
@@ -98,6 +104,32 @@ class ChallengeReadServiceTest extends IntegrationTestSupport {
                 );
     }
 
+    @DisplayName("누적 참여 수는 내부 계정(internal_account)의 참여를 빼고 센다. 내부 계정 참여만 있는 챌린지도 0건으로 남고 전체 개수는 그대로다")
+    @Test
+    void accumulatedCountExcludesInternalAccounts() {
+        // given: 참여 3건 중 1건이 팀 계정, 다른 챌린지는 참여 2건이 모두 팀 계정
+        Challenge mixed = saveChallenge("회원·팀 계정 참여");
+        saveMissions(mixed, 2);
+        List<User> mixedUsers = saveParticipations(mixed, 3);
+        Challenge teamOnly = saveChallenge("팀 계정만 참여");
+        List<User> teamUsers = saveParticipations(teamOnly, 2);
+        markInternal(jdbcTemplate, mixedUsers.get(0).getId());
+        teamUsers.forEach(user -> markInternal(jdbcTemplate, user.getId()));
+
+        // when
+        PageCustom<ChallengeListResponse> page = challengeReadService.getChallengeList(request(SortType.ID));
+
+        // then
+        assertThat(page.getContent())
+                .extracting(ChallengeListResponse::getChallengeId, ChallengeListResponse::getMissionCount,
+                        ChallengeListResponse::getAccumulatedCount)
+                .containsExactly(
+                        tuple(mixed.getId(), 2L, 2L),
+                        tuple(teamOnly.getId(), 0L, 0L)
+                );
+        assertThat(page.getPageInfo().getTotalElement()).isEqualTo(2);
+    }
+
     private ChallengeSearchServiceRequest request(SortType sortType) {
         return ChallengeSearchServiceRequest.builder()
                 .sortType(sortType)
@@ -137,7 +169,8 @@ class ChallengeReadServiceTest extends IntegrationTestSupport {
         return mission;
     }
 
-    private void saveParticipations(Challenge challenge, int count) {
+    private List<User> saveParticipations(Challenge challenge, int count) {
+        List<User> users = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             userSequence++;
             User user = userRepository.save(
@@ -147,6 +180,8 @@ class ChallengeReadServiceTest extends IntegrationTestSupport {
                     .user(user)
                     .status(ChallengeStatus.PROGRESSING)
                     .build()));
+            users.add(user);
         }
+        return users;
     }
 }
