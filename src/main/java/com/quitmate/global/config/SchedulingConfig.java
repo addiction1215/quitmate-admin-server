@@ -5,7 +5,11 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * {@code @Scheduled} 작업을 켠다. 지금은 야간에 보류한 이벤트 공지 푸시 발송(KAN-109) 하나뿐이다.
+ * {@code @Scheduled} 작업을 켠다. 지금은 두 가지다.
+ * <ul>
+ *   <li>위치정보 열람 이력 보관 기간 삭제(KAN-208): 매일 04:40.</li>
+ *   <li>야간에 보류한 이벤트 공지 푸시 발송(KAN-109): 1분마다.</li>
+ * </ul>
  *
  * <ul>
  *   <li>스레드: Spring Boot 기본 스케줄러(ThreadPoolTaskScheduler, 스레드 1개 {@code scheduling-1}).
