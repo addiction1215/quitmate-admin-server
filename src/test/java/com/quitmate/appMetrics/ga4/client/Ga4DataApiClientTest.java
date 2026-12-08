@@ -112,6 +112,45 @@ class Ga4DataApiClientTest {
         assertThat(body.at("/dateRanges/0/startDate").asText()).isEqualTo("yesterday");
     }
 
+    @DisplayName("팀 테스트 빌드 빼기만 있으면 dimensionFilter.notExpression으로 build_channel=internal을 뺀다(KAN-6)")
+    @Test
+    void excludeInternalBuilds() throws Exception {
+        stub.respond(200, "{\"metricHeaders\":[{\"name\":\"activeUsers\"}],\"metadata\":{\"timeZone\":\"Asia/Seoul\"}}");
+        Ga4ReportRequest daily = new Ga4ReportRequest("dailyActiveUsers", "28daysAgo", "yesterday", List.of("date"),
+                List.of("activeUsers"), null, null).withoutInternalBuilds();
+
+        client(Duration.ofSeconds(2)).runReport(PROPERTY_ID, daily);
+
+        JsonNode body = objectMapper.readTree(stub.lastReceived().body());
+        assertThat(body.at("/dimensionFilter/andGroup").isMissingNode()).isTrue();
+        JsonNode excluded = body.at("/dimensionFilter/notExpression/filter");
+        assertThat(excluded.at("/fieldName").asText()).isEqualTo("customUser:build_channel");
+        assertThat(excluded.at("/stringFilter/matchType").asText()).isEqualTo("EXACT");
+        assertThat(excluded.at("/stringFilter/value").asText()).isEqualTo("internal");
+        // 차원으로는 넣지 않는다(행이 build_channel 값으로 쪼개지지 않게)
+        assertThat(body.at("/dimensions").size()).isEqualTo(1);
+        assertThat(body.at("/dimensions/0/name").asText()).isEqualTo("date");
+    }
+
+    @DisplayName("값 목록 거르기와 팀 테스트 빌드 빼기를 같이 쓰면 andGroup으로 묶는다(KAN-6)")
+    @Test
+    void inListFilterAndExcludeInternalBuilds() throws Exception {
+        stub.respond(200, "{\"metricHeaders\":[{\"name\":\"active1DayUsers\"}],\"metadata\":{\"timeZone\":\"Asia/Seoul\"}}");
+        Ga4ReportRequest appOnly = new Ga4ReportRequest("appActiveUsers", "yesterday", "yesterday", List.of(),
+                List.of("active1DayUsers"), null, null,
+                new Ga4ReportRequest.InListFilter("platform", List.of("Android", "iOS"))).withoutInternalBuilds();
+
+        client(Duration.ofSeconds(2)).runReport(PROPERTY_ID, appOnly);
+
+        JsonNode body = objectMapper.readTree(stub.lastReceived().body());
+        JsonNode expressions = body.at("/dimensionFilter/andGroup/expressions");
+        assertThat(expressions.size()).isEqualTo(2);
+        assertThat(expressions.at("/0/filter/fieldName").asText()).isEqualTo("platform");
+        assertThat(expressions.at("/0/filter/inListFilter/values/1").asText()).isEqualTo("iOS");
+        assertThat(expressions.at("/1/notExpression/filter/fieldName").asText()).isEqualTo("customUser:build_channel");
+        assertThat(expressions.at("/1/notExpression/filter/stringFilter/value").asText()).isEqualTo("internal");
+    }
+
     @DisplayName("GA4 오류 응답(권한·쿼터)은 503 예외. 사유에는 상태만 넣고 응답 본문 문구·속성 ID·토큰은 넣지 않는다")
     @Test
     void errorResponse() {
