@@ -17,6 +17,7 @@ public class NoticeCreateResponse {
     private NoticeType type;
     private String title;
     private String content;
+    private String contentHtml;
     /**
      * 공지는 등록했지만 푸시를 바로 보내지 않은 까닭. 관리자 화면에 그대로 띄울 수 있는 문장이다.
      * 지금은 야간에 등록한 이벤트 공지(푸시 보류)에만 채운다. 바로 보냈으면 null(받을 사람이 없어 0건이어도 null).
@@ -28,12 +29,13 @@ public class NoticeCreateResponse {
     private LocalDateTime pushScheduledAt;
 
     @Builder
-    private NoticeCreateResponse(Long id, NoticeType type, String title, String content, String pushSkipReason,
-                                 NoticePushStatus pushStatus, LocalDateTime pushScheduledAt) {
+    private NoticeCreateResponse(Long id, NoticeType type, String title, String content, String contentHtml,
+                                 String pushSkipReason, NoticePushStatus pushStatus, LocalDateTime pushScheduledAt) {
         this.id = id;
         this.type = type;
         this.title = title;
         this.content = content;
+        this.contentHtml = contentHtml;
         this.pushSkipReason = pushSkipReason;
         this.pushStatus = pushStatus;
         this.pushScheduledAt = pushScheduledAt;
@@ -49,6 +51,7 @@ public class NoticeCreateResponse {
                 .type(notice.getType())
                 .title(notice.getTitle())
                 .content(notice.getContent())
+                .contentHtml(notice.getContentHtml())
                 .pushSkipReason(pushSkipReason)
                 .pushStatus(notice.getPushStatus())
                 .pushScheduledAt(notice.getPushScheduledAt())
