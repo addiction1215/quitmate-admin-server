@@ -16,16 +16,14 @@ public class ChallengeDetailResponse {
     private final String title;
     private final String badge;
     private final String content;
-    private final Integer reward;
     private final List<MissionResponse> missions;
 
     @Builder
-    private ChallengeDetailResponse(Long challengeId, String title, String badge, String content, Integer reward, List<MissionResponse> missions) {
+    private ChallengeDetailResponse(Long challengeId, String title, String badge, String content, List<MissionResponse> missions) {
         this.challengeId = challengeId;
         this.title = title;
         this.badge = badge;
         this.content = content;
-        this.reward = reward;
         this.missions = missions;
     }
 
@@ -35,7 +33,6 @@ public class ChallengeDetailResponse {
                 .title(challenge.getTitle())
                 .badge(badge)
                 .content(challenge.getContent())
-                .reward(challenge.getReward())
                 .missions(missions.stream()
                         .map(MissionResponse::createResponse)
                         .collect(Collectors.toList()))
@@ -47,18 +44,16 @@ public class ChallengeDetailResponse {
         private final Long missionId;
         private final MissionCategoryStatus category;
         private final String title;
-        private final Integer reward;
         private final String content;
         /** 참기 미션의 최소 참기 시간(초). null이면 앱 서버 기본값(지금 600초). 참기가 아니면 언제나 null */
         private final Integer minHoldSeconds;
 
         @Builder
-        private MissionResponse(Long missionId, MissionCategoryStatus category, String title, Integer reward, String content,
+        private MissionResponse(Long missionId, MissionCategoryStatus category, String title, String content,
                                 Integer minHoldSeconds) {
             this.missionId = missionId;
             this.category = category;
             this.title = title;
-            this.reward = reward;
             this.content = content;
             this.minHoldSeconds = minHoldSeconds;
         }
@@ -68,7 +63,6 @@ public class ChallengeDetailResponse {
                     .missionId(mission.getId())
                     .category(mission.getCategory())
                     .title(mission.getTitle())
-                    .reward(mission.getReward())
                     .content(mission.getContent())
                     .minHoldSeconds(mission.getMinHoldSeconds())
                     .build();

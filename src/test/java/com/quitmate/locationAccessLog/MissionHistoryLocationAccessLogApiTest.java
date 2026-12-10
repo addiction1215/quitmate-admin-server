@@ -95,7 +95,6 @@ class MissionHistoryLocationAccessLogApiTest {
                 .title("금연 챌린지")
                 .content("설명")
                 .badge("badge/test")
-                .reward(100)
                 .build());
     }
 
@@ -257,7 +256,6 @@ class MissionHistoryLocationAccessLogApiTest {
                 .challenge(challenge)
                 .category(category)
                 .title(category + " 미션")
-                .reward(10)
                 .content("설명")
                 .build());
         return missionHistoryJpaRepository.save(MissionHistory.builder()

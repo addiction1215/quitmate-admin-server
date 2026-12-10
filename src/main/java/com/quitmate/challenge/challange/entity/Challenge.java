@@ -26,24 +26,20 @@ public class Challenge extends BaseTimeEntity {
     @Column(columnDefinition = "TEXT")
     private String badge;
 
-    private Integer reward;
-
     private String useYn;
 
     @Builder
-    public Challenge(Long id, String title, String content, String badge, Integer reward) {
+    public Challenge(Long id, String title, String content, String badge) {
         this.id = id;
         this.title = title;
         this.content = content;
         this.badge = badge;
-        this.reward = reward;
         this.useYn = "Y";
     }
 
-    public void update(String title, String badge, String content, Integer reward) {
+    public void update(String title, String badge, String content) {
         this.title = title;
         this.content = content;
-        this.reward = reward;
         if(badge != null) {
             this.badge = badge;
         }

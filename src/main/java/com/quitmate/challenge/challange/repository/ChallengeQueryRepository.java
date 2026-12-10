@@ -39,7 +39,6 @@ public class ChallengeQueryRepository {
                         challenge.id,
                         challenge.title,
                         challenge.badge,
-                        challenge.reward,
                         mission.countDistinct(),
                         challengeHistory.countDistinct()
                 ))
@@ -51,7 +50,7 @@ public class ChallengeQueryRepository {
                         challenge.useYn.eq("Y"),
                         searchCondition(request.getCategory(), request.getKeyword())
                 )
-                .groupBy(challenge.id, challenge.title, challenge.badge, challenge.reward)
+                .groupBy(challenge.id, challenge.title, challenge.badge)
                 .orderBy(getOrderSpecifier(request.getSortType()))
                 .offset(pageable.getOffset())
                 .limit(pageable.getPageSize())
@@ -89,20 +88,7 @@ public class ChallengeQueryRepository {
         return switch (category) {
             case TITLE -> challenge.title.containsIgnoreCase(keyword);
             case BADGE -> challenge.badge.containsIgnoreCase(keyword);
-            case REWARD -> rewardCondition(keyword);
         };
-    }
-
-    /**
-     * 보상 검색 조건
-     */
-    private BooleanExpression rewardCondition(String keyword) {
-        try {
-            Integer rewardValue = Integer.parseInt(keyword);
-            return challenge.reward.eq(rewardValue);
-        } catch (NumberFormatException e) {
-            return null;
-        }
     }
 
     /**

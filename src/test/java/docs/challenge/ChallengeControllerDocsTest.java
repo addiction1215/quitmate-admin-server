@@ -68,7 +68,6 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
                 .challengeId(1L)
                 .title("금연 챌린지")
                 .badge("금연 뱃지")
-                .reward(100)
                 .missionCount(5L)
                 .accumulatedCount(100L)
                 .build();
@@ -77,7 +76,6 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
                 .challengeId(2L)
                 .title("건강 챌린지")
                 .badge("건강 뱃지")
-                .reward(200)
                 .missionCount(3L)
                 .accumulatedCount(50L)
                 .build();
@@ -114,7 +112,7 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
                                 parameterWithName("page").description("페이지 번호 (기본값: 1)").optional(),
                                 parameterWithName("size").description("페이지 크기 (기본값: 10)").optional(),
                                 parameterWithName("sortType").description("정렬 기준 (ID, USER)").optional(),
-                                parameterWithName("category").description("검색 카테고리 (TITLE, BADGE, REWARD)").optional(),
+                                parameterWithName("category").description("검색 카테고리 (TITLE, BADGE)").optional(),
                                 parameterWithName("keyword").description("검색어").optional()
                         ),
                         responseFields(
@@ -134,8 +132,6 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
                                         .description("챌린지 제목"),
                                 fieldWithPath("data.content[].badge").type(JsonFieldType.STRING)
                                         .description("뱃지명"),
-                                fieldWithPath("data.content[].reward").type(JsonFieldType.NUMBER)
-                                        .description("보상 포인트"),
                                 fieldWithPath("data.content[].missionCount").type(JsonFieldType.NUMBER)
                                         .description("미션 개수"),
                                 fieldWithPath("data.content[].accumulatedCount").type(JsonFieldType.NUMBER)
@@ -160,7 +156,6 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
                 .missionId(1L)
                 .category(MissionCategoryStatus.LOCATION)
                 .title("흡연 루트 피하기")
-                .reward(50)
                 .content("평소 흡연하던 장소를 피해 다른 루트로 이동하세요")
                 .build();
 
@@ -168,7 +163,6 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
                 .missionId(2L)
                 .category(MissionCategoryStatus.REPLACE_ACTION)
                 .title("대체 행동 실천")
-                .reward(30)
                 .content("담배 생각이 날 때 물 마시기")
                 .build();
 
@@ -176,7 +170,6 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
                 .missionId(3L)
                 .category(MissionCategoryStatus.HOLD)
                 .title("5분 참기")
-                .reward(20)
                 .content("담배 생각이 나면 5분 동안 참아 보세요")
                 .minHoldSeconds(300)
                 .build();
@@ -186,7 +179,6 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
                 .title("금연 챌린지")
                 .badge("금연 뱃지")
                 .content("흡연 욕구를 이겨내기 위한 7일 챌린지입니다.")
-                .reward(100)
                 .missions(List.of(mission1, mission2, mission3))
                 .build();
 
@@ -222,8 +214,6 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
                                         .description("뱃지명"),
                                 fieldWithPath("data.content").type(JsonFieldType.STRING)
                                         .description("챌린지 내용"),
-                                fieldWithPath("data.reward").type(JsonFieldType.NUMBER)
-                                        .description("보상 포인트"),
                                 fieldWithPath("data.missions[]").type(JsonFieldType.ARRAY)
                                         .description("미션 목록"),
                                 fieldWithPath("data.missions[].missionId").type(JsonFieldType.NUMBER)
@@ -232,8 +222,6 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
                                         .description("미션 카테고리: " + Arrays.toString(MissionCategoryStatus.values())),
                                 fieldWithPath("data.missions[].title").type(JsonFieldType.STRING)
                                         .description("미션 제목"),
-                                fieldWithPath("data.missions[].reward").type(JsonFieldType.NUMBER)
-                                        .description("미션 보상 포인트"),
                                 fieldWithPath("data.missions[].content").type(JsonFieldType.STRING)
                                         .description("미션 내용"),
                                 fieldWithPath("data.missions[].minHoldSeconds").type(JsonFieldType.NUMBER).optional()
@@ -249,21 +237,18 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
         ChallengeCreateRequest.MissionRequest mission1 = ChallengeCreateRequest.MissionRequest.builder()
                 .category(MissionCategoryStatus.LOCATION)
                 .title("흡연 루트 피하기")
-                .reward(50)
                 .content("평소 흡연하던 장소를 피해 다른 루트로 이동하세요")
                 .build();
 
         ChallengeCreateRequest.MissionRequest mission2 = ChallengeCreateRequest.MissionRequest.builder()
                 .category(MissionCategoryStatus.REPLACE_ACTION)
                 .title("대체 행동 실천")
-                .reward(30)
                 .content("담배 생각이 날 때 물 마시기")
                 .build();
 
         ChallengeCreateRequest.MissionRequest mission3 = ChallengeCreateRequest.MissionRequest.builder()
                 .category(MissionCategoryStatus.HOLD)
                 .title("5분 참기")
-                .reward(20)
                 .content("담배 생각이 나면 5분 동안 참아 보세요")
                 .minHoldSeconds(300)
                 .build();
@@ -272,7 +257,6 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
                 .title("금연 챌린지")
                 .badge("금연 뱃지")
                 .content("흡연 욕구를 이겨내기 위한 7일 챌린지입니다.")
-                .reward(100)
                 .missions(List.of(mission1, mission2, mission3))
                 .build();
 
@@ -281,7 +265,6 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
                 .title("금연 챌린지")
                 .badge("금연 뱃지")
                 .content("흡연 욕구를 이겨내기 위한 7일 챌린지입니다.")
-                .reward(100)
                 .missionCount(3)
                 .build();
 
@@ -306,16 +289,12 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
                                         .description("뱃지명"),
                                 fieldWithPath("content").type(JsonFieldType.STRING)
                                         .description("챌린지 내용"),
-                                fieldWithPath("reward").type(JsonFieldType.NUMBER)
-                                        .description("보상 포인트"),
                                 fieldWithPath("missions[]").type(JsonFieldType.ARRAY)
                                         .description("미션 목록"),
                                 fieldWithPath("missions[].category").type(JsonFieldType.STRING)
                                         .description("미션 카테고리: " + Arrays.toString(MissionCategoryStatus.values())),
                                 fieldWithPath("missions[].title").type(JsonFieldType.STRING)
                                         .description("미션 제목"),
-                                fieldWithPath("missions[].reward").type(JsonFieldType.NUMBER)
-                                        .description("미션 보상 포인트"),
                                 fieldWithPath("missions[].content").type(JsonFieldType.STRING)
                                         .description("미션 내용"),
                                 fieldWithPath("missions[].minHoldSeconds").type(JsonFieldType.NUMBER).optional()
@@ -338,8 +317,6 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
                                         .description("뱃지명"),
                                 fieldWithPath("data.content").type(JsonFieldType.STRING)
                                         .description("챌린지 내용"),
-                                fieldWithPath("data.reward").type(JsonFieldType.NUMBER)
-                                        .description("보상 포인트"),
                                 fieldWithPath("data.missionCount").type(JsonFieldType.NUMBER)
                                         .description("미션 개수")
                         )
@@ -354,7 +331,6 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
                 .missionId(1L)
                 .category(MissionCategoryStatus.LOCATION)
                 .title("흡연 루트 피하기")
-                .reward(50)
                 .content("평소 흡연하던 장소를 피해 다른 루트로 이동하세요")
                 .build();
 
@@ -362,7 +338,6 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
                 .missionId(3L)
                 .category(MissionCategoryStatus.HOLD)
                 .title("5분 참기")
-                .reward(20)
                 .content("담배 생각이 나면 5분 동안 참아 보세요")
                 .minHoldSeconds(300)
                 .build();
@@ -371,7 +346,6 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
                 .title("금연 챌린지 수정")
                 .badge("금연 뱃지 수정")
                 .content("흡연 욕구를 이겨내기 위한 14일 챌린지입니다.")
-                .reward(150)
                 .missions(List.of(mission1, mission2))
                 .build();
 
@@ -396,8 +370,6 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
                                         .description("뱃지명"),
                                 fieldWithPath("content").type(JsonFieldType.STRING)
                                         .description("챌린지 내용"),
-                                fieldWithPath("reward").type(JsonFieldType.NUMBER)
-                                        .description("보상 포인트"),
                                 fieldWithPath("missions[]").type(JsonFieldType.ARRAY)
                                         .description("미션 목록"),
                                 fieldWithPath("missions[].missionId").type(JsonFieldType.NUMBER).optional()
@@ -406,8 +378,6 @@ public class ChallengeControllerDocsTest extends RestDocsSupport {
                                         .description("미션 카테고리: " + Arrays.toString(MissionCategoryStatus.values())),
                                 fieldWithPath("missions[].title").type(JsonFieldType.STRING)
                                         .description("미션 제목"),
-                                fieldWithPath("missions[].reward").type(JsonFieldType.NUMBER)
-                                        .description("미션 보상 포인트"),
                                 fieldWithPath("missions[].content").type(JsonFieldType.STRING)
                                         .description("미션 내용"),
                                 fieldWithPath("missions[].minHoldSeconds").type(JsonFieldType.NUMBER).optional()

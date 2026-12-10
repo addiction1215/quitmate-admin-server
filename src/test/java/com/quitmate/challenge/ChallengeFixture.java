@@ -23,10 +23,10 @@ public final class ChallengeFixture {
     public static long insertChallenge(JdbcTemplate jdbcTemplate, String title, String useYn) {
         LocalDateTime now = LocalDateTime.of(2026, 11, 1, 9, 0);
         jdbcTemplate.update("""
-                        insert into challenge (title, content, badge, reward, use_yn, created_date, updated_date)
-                        values (?, ?, ?, ?, ?, ?, ?)
+                        insert into challenge (title, content, badge, use_yn, created_date, updated_date)
+                        values (?, ?, ?, ?, ?, ?)
                         """,
-                title, title + " 설명", "badge/" + title, 100, useYn, now, now);
+                title, title + " 설명", "badge/" + title, useYn, now, now);
         return jdbcTemplate.queryForObject("select max(id) from challenge", Long.class);
     }
 
@@ -39,11 +39,11 @@ public final class ChallengeFixture {
                                      String title, Integer minHoldSeconds, String useYn) {
         LocalDateTime now = LocalDateTime.of(2026, 11, 1, 9, 0);
         jdbcTemplate.update("""
-                        insert into mission (challenge_id, category, title, reward, content, use_yn, min_hold_seconds,
+                        insert into mission (challenge_id, category, title, content, use_yn, min_hold_seconds,
                             created_date, updated_date)
-                        values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        values (?, ?, ?, ?, ?, ?, ?, ?)
                         """,
-                challengeId, category.name(), title, 10, title + " 설명", useYn, minHoldSeconds, now, now);
+                challengeId, category.name(), title, title + " 설명", useYn, minHoldSeconds, now, now);
         return jdbcTemplate.queryForObject("select max(id) from mission", Long.class);
     }
 

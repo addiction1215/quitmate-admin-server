@@ -53,7 +53,7 @@ public class ChallengeServiceImpl implements ChallengeService {
         Challenge challenge = challengeReadService.findById(id);
 
         // 2. 챌린지 정보 업데이트
-        challenge.update(request.getTitle(), request.getBadge(), request.getContent(), request.getReward());
+        challenge.update(request.getTitle(), request.getBadge(), request.getContent());
 
         // 3. 기존 활성 미션 조회
         List<Mission> existingMissions = missionRepository.findByChallengeId(id);
@@ -80,7 +80,6 @@ public class ChallengeServiceImpl implements ChallengeService {
             mission.update(
                     missionRequest.getCategory(),
                     missionRequest.getTitle(),
-                    missionRequest.getReward(),
                     missionRequest.getContent()
             );
             // 칸을 보내지 않은 요청(KAN-195 전 관리자 웹)은 DB에서 넣어 둔 최소 참기 시간을 지우지 않는다

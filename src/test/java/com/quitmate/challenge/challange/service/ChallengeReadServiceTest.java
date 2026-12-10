@@ -143,7 +143,6 @@ class ChallengeReadServiceTest extends IntegrationTestSupport {
                 .title(title)
                 .content(title + " 설명")
                 .badge("badge/" + title)
-                .reward(100)
                 .build());
     }
 
@@ -158,7 +157,6 @@ class ChallengeReadServiceTest extends IntegrationTestSupport {
                 .challenge(challenge)
                 .category(MissionCategoryStatus.REPLACE_ACTION)
                 .title(title)
-                .reward(10)
                 .content(title + " 설명")
                 .build();
     }
