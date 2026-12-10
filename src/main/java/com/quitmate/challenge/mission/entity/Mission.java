@@ -24,8 +24,6 @@ public class Mission extends BaseTimeEntity {
 
     private String title;
 
-    private Integer reward;
-
     private String content;
 
     /**
@@ -38,23 +36,21 @@ public class Mission extends BaseTimeEntity {
 
     /** 참기 미션이 아니면 {@code minHoldSeconds}를 버리고 비워 둔다. */
     @Builder
-    public Mission(Long id, Challenge challenge, MissionCategoryStatus category, String title, Integer reward, String content,
+    public Mission(Long id, Challenge challenge, MissionCategoryStatus category, String title, String content,
                    Integer minHoldSeconds) {
         this.id = id;
         this.challenge = challenge;
         this.category = category;
         this.title = title;
-        this.reward = reward;
         this.content = content;
         this.minHoldSeconds = holdOnly(category, minHoldSeconds);
         this.useYn = "Y";
     }
 
     /** 최소 참기 시간은 그대로 둔다. 다만 참기가 아닌 종류로 바뀌면 비운다. */
-    public void update(MissionCategoryStatus category, String title, Integer reward, String content) {
+    public void update(MissionCategoryStatus category, String title, String content) {
         this.category = category;
         this.title = title;
-        this.reward = reward;
         this.content = content;
         this.minHoldSeconds = holdOnly(category, this.minHoldSeconds);
     }

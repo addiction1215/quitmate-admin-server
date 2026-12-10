@@ -7,8 +7,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum SearchCategory {
     TITLE("제목"),
-    BADGE("뱃지"),
-    REWARD("리워드 포인트");
+    BADGE("뱃지");
 
     private final String description;
 }

@@ -13,16 +13,14 @@ public class MissionCreateServiceRequest {
 
     private MissionCategoryStatus category;
     private String title;
-    private Integer reward;
     private String content;
     private Integer minHoldSeconds;
 
     @Builder
-    public MissionCreateServiceRequest(MissionCategoryStatus category, String title, Integer reward, String content,
+    public MissionCreateServiceRequest(MissionCategoryStatus category, String title, String content,
                                        Integer minHoldSeconds) {
         this.category = category;
         this.title = title;
-        this.reward = reward;
         this.content = content;
         this.minHoldSeconds = minHoldSeconds;
     }
@@ -32,7 +30,6 @@ public class MissionCreateServiceRequest {
                 .challenge(challenge)
                 .category(category)
                 .title(title)
-                .reward(reward)
                 .content(content)
                 .minHoldSeconds(minHoldSeconds)
                 .build();

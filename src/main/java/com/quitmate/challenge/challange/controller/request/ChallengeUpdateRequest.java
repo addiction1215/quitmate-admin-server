@@ -30,19 +30,15 @@ public class ChallengeUpdateRequest {
     @NotBlank(message = "챌린지 내용은 필수입니다.")
     private String content;
 
-    @NotNull(message = "챌린지 리워드는 필수입니다.")
-    private Integer reward;
-
     @NotEmpty(message = "최소 1개 이상의 미션이 필요합니다.")
     @Valid
     private List<MissionUpdateRequest> missions;
 
     @Builder
-    public ChallengeUpdateRequest(String title, String badge, String content, Integer reward, List<MissionUpdateRequest> missions) {
+    public ChallengeUpdateRequest(String title, String badge, String content, List<MissionUpdateRequest> missions) {
         this.title = title;
         this.badge = badge;
         this.content = content;
-        this.reward = reward;
         this.missions = missions;
     }
 
@@ -51,7 +47,6 @@ public class ChallengeUpdateRequest {
                 .title(title)
                 .badge(badge)
                 .content(content)
-                .reward(reward)
                 .missions(missions.stream()
                         .map(MissionUpdateRequest::toServiceRequest)
                         .collect(Collectors.toList()))
@@ -70,9 +65,6 @@ public class ChallengeUpdateRequest {
         @NotBlank(message = "미션 제목은 필수입니다.")
         private String title;
 
-        @NotNull(message = "미션 리워드는 필수입니다.")
-        private Integer reward;
-
         @NotBlank(message = "미션 내용은 필수입니다.")
         private String content;
 
@@ -90,12 +82,11 @@ public class ChallengeUpdateRequest {
 
         /** 코드로 만들 때는 minHoldSeconds를 정한 것으로 본다(null이면 기본값으로 돌림). */
         @Builder
-        public MissionUpdateRequest(Long missionId, MissionCategoryStatus category, String title, Integer reward, String content,
+        public MissionUpdateRequest(Long missionId, MissionCategoryStatus category, String title, String content,
                                     Integer minHoldSeconds) {
             this.missionId = missionId;
             this.category = category;
             this.title = title;
-            this.reward = reward;
             this.content = content;
             this.minHoldSeconds = minHoldSeconds;
             this.minHoldSecondsSent = true;
@@ -111,7 +102,6 @@ public class ChallengeUpdateRequest {
                     .missionId(missionId)
                     .category(category)
                     .title(title)
-                    .reward(reward)
                     .content(content)
                     .minHoldSeconds(minHoldSeconds)
                     .minHoldSecondsSent(minHoldSecondsSent)

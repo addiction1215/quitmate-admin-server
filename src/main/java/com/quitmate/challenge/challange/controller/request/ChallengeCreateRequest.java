@@ -29,19 +29,15 @@ public class ChallengeCreateRequest {
     @NotBlank(message = "챌린지 내용은 필수입니다.")
     private String content;
 
-    @NotNull(message = "챌린지 리워드는 필수입니다.")
-    private Integer reward;
-
     @NotEmpty(message = "최소 1개 이상의 미션이 필요합니다.")
     @Valid
     private List<MissionRequest> missions;
 
     @Builder
-    public ChallengeCreateRequest(String title, String badge, String content, Integer reward, List<MissionRequest> missions) {
+    public ChallengeCreateRequest(String title, String badge, String content, List<MissionRequest> missions) {
         this.title = title;
         this.badge = badge;
         this.content = content;
-        this.reward = reward;
         this.missions = missions;
     }
 
@@ -50,7 +46,6 @@ public class ChallengeCreateRequest {
                 .title(title)
                 .badge(badge)
                 .content(content)
-                .reward(reward)
                 .missions(missions.stream()
                         .map(MissionRequest::toServiceRequest)
                         .collect(Collectors.toList()))
@@ -67,9 +62,6 @@ public class ChallengeCreateRequest {
         @NotBlank(message = "미션 제목은 필수입니다.")
         private String title;
 
-        @NotNull(message = "미션 리워드는 필수입니다.")
-        private Integer reward;
-
         @NotBlank(message = "미션 내용은 필수입니다.")
         private String content;
 
@@ -79,11 +71,10 @@ public class ChallengeCreateRequest {
         private Integer minHoldSeconds;
 
         @Builder
-        public MissionRequest(MissionCategoryStatus category, String title, Integer reward, String content,
+        public MissionRequest(MissionCategoryStatus category, String title, String content,
                               Integer minHoldSeconds) {
             this.category = category;
             this.title = title;
-            this.reward = reward;
             this.content = content;
             this.minHoldSeconds = minHoldSeconds;
         }
@@ -92,7 +83,6 @@ public class ChallengeCreateRequest {
             return MissionCreateServiceRequest.builder()
                     .category(category)
                     .title(title)
-                    .reward(reward)
                     .content(content)
                     .minHoldSeconds(minHoldSeconds)
                     .build();

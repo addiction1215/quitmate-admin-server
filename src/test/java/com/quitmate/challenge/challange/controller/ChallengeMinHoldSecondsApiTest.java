@@ -88,9 +88,9 @@ class ChallengeMinHoldSecondsApiTest {
         // when
         long challengeId = create("""
                 [
-                  {"category":"HOLD","title":"5분 참기","reward":10,"content":"참기","minHoldSeconds":300},
-                  {"category":"HOLD","title":"기본 참기","reward":10,"content":"참기"},
-                  {"category":"LOCATION","title":"위치","reward":10,"content":"위치","minHoldSeconds":300}
+                  {"category":"HOLD","title":"5분 참기","content":"참기","minHoldSeconds":300},
+                  {"category":"HOLD","title":"기본 참기","content":"참기"},
+                  {"category":"LOCATION","title":"위치","content":"위치","minHoldSeconds":300}
                 ]""");
 
         // then
@@ -110,17 +110,17 @@ class ChallengeMinHoldSecondsApiTest {
         for (int seconds : List.of(59, 2_592_001, 0, -1)) {
             mockMvc.perform(post(BASE).header("Authorization", token)
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(challengeJson("[{\"category\":\"HOLD\",\"title\":\"참기\",\"reward\":10,"
+                            .content(challengeJson("[{\"category\":\"HOLD\",\"title\":\"참기\","
                                     + "\"content\":\"참기\",\"minHoldSeconds\":" + seconds + "}]")))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.message").value(RANGE_MESSAGE));
         }
-        long challengeId = create("[{\"category\":\"HOLD\",\"title\":\"참기\",\"reward\":10,\"content\":\"참기\",\"minHoldSeconds\":60}]");
+        long challengeId = create("[{\"category\":\"HOLD\",\"title\":\"참기\",\"content\":\"참기\",\"minHoldSeconds\":60}]");
         long missionId = missionId(challengeId, "참기");
         mockMvc.perform(put(BASE + "/{id}", challengeId).header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(challengeJson("[{\"missionId\":" + missionId + ",\"category\":\"HOLD\",\"title\":\"참기\","
-                                + "\"reward\":10,\"content\":\"참기\",\"minHoldSeconds\":2592001}]")))
+                                + "\"content\":\"참기\",\"minHoldSeconds\":2592001}]")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(RANGE_MESSAGE));
 
@@ -130,8 +130,8 @@ class ChallengeMinHoldSecondsApiTest {
     @DisplayName("등록: 하루가 넘는 최소 시간(홀수 챌린지 9일 참기 = 777600초)과 상한 30일을 받는다")
     @Test
     void dayLongMinHold() throws Exception {
-        long challengeId = create("[{\"category\":\"HOLD\",\"title\":\"9일 참기\",\"reward\":10,\"content\":\"참기\","
-                + "\"minHoldSeconds\":777600},{\"category\":\"HOLD\",\"title\":\"30일 참기\",\"reward\":10,"
+        long challengeId = create("[{\"category\":\"HOLD\",\"title\":\"9일 참기\",\"content\":\"참기\","
+                + "\"minHoldSeconds\":777600},{\"category\":\"HOLD\",\"title\":\"30일 참기\","
                 + "\"content\":\"참기\",\"minHoldSeconds\":2592000}]");
 
         assertThat(minHoldSeconds(challengeId))
@@ -145,21 +145,21 @@ class ChallengeMinHoldSecondsApiTest {
         // given
         long challengeId = create("""
                 [
-                  {"category":"HOLD","title":"생략","reward":10,"content":"참기","minHoldSeconds":300},
-                  {"category":"HOLD","title":"null","reward":10,"content":"참기","minHoldSeconds":300},
-                  {"category":"HOLD","title":"변경","reward":10,"content":"참기","minHoldSeconds":300},
-                  {"category":"HOLD","title":"종류 변경","reward":10,"content":"참기","minHoldSeconds":300}
+                  {"category":"HOLD","title":"생략","content":"참기","minHoldSeconds":300},
+                  {"category":"HOLD","title":"null","content":"참기","minHoldSeconds":300},
+                  {"category":"HOLD","title":"변경","content":"참기","minHoldSeconds":300},
+                  {"category":"HOLD","title":"종류 변경","content":"참기","minHoldSeconds":300}
                 ]""");
 
         // when: KAN-195 전 관리자 웹처럼 minHoldSeconds 칸 없이 보내는 미션을 섞는다
         mockMvc.perform(put(BASE + "/{id}", challengeId).header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(challengeJson("[" + String.join(",",
-                                "{\"missionId\":" + missionId(challengeId, "생략") + ",\"category\":\"HOLD\",\"title\":\"생략\",\"reward\":10,\"content\":\"참기\"}",
-                                "{\"missionId\":" + missionId(challengeId, "null") + ",\"category\":\"HOLD\",\"title\":\"null\",\"reward\":10,\"content\":\"참기\",\"minHoldSeconds\":null}",
-                                "{\"missionId\":" + missionId(challengeId, "변경") + ",\"category\":\"HOLD\",\"title\":\"변경\",\"reward\":10,\"content\":\"참기\",\"minHoldSeconds\":900}",
-                                "{\"missionId\":" + missionId(challengeId, "종류 변경") + ",\"category\":\"LOCATION\",\"title\":\"종류 변경\",\"reward\":10,\"content\":\"위치\",\"minHoldSeconds\":900}",
-                                "{\"category\":\"HOLD\",\"title\":\"새 미션\",\"reward\":10,\"content\":\"참기\"}"
+                                "{\"missionId\":" + missionId(challengeId, "생략") + ",\"category\":\"HOLD\",\"title\":\"생략\",\"content\":\"참기\"}",
+                                "{\"missionId\":" + missionId(challengeId, "null") + ",\"category\":\"HOLD\",\"title\":\"null\",\"content\":\"참기\",\"minHoldSeconds\":null}",
+                                "{\"missionId\":" + missionId(challengeId, "변경") + ",\"category\":\"HOLD\",\"title\":\"변경\",\"content\":\"참기\",\"minHoldSeconds\":900}",
+                                "{\"missionId\":" + missionId(challengeId, "종류 변경") + ",\"category\":\"LOCATION\",\"title\":\"종류 변경\",\"content\":\"위치\",\"minHoldSeconds\":900}",
+                                "{\"category\":\"HOLD\",\"title\":\"새 미션\",\"content\":\"참기\"}"
                         ) + "]")))
                 .andExpect(status().isNoContent());
 
@@ -183,7 +183,7 @@ class ChallengeMinHoldSecondsApiTest {
     }
 
     private static String challengeJson(String missionsJson) {
-        return "{\"title\":\"참기 챌린지\",\"badge\":\"badge/hold\",\"content\":\"설명\",\"reward\":40,\"missions\":"
+        return "{\"title\":\"참기 챌린지\",\"badge\":\"badge/hold\",\"content\":\"설명\",\"missions\":"
                 + missionsJson + "}";
     }
 
